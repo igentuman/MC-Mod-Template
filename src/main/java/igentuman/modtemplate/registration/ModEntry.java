@@ -1,5 +1,7 @@
 package igentuman.modtemplate.registration;
 
+import igentuman.modtemplate.block_entity.catalyst.CatalystType;
+import igentuman.modtemplate.config.Entries;
 import igentuman.modtemplate.multiblock.MultiblockEntry;
 import igentuman.modtemplate.util.SlotsLayout;
 import igentuman.modtemplate.util.caps.EnergyCapDefinition;
@@ -33,11 +35,22 @@ public record ModEntry (
         SlotsLayout slotsLayout,
         ToolSetEntry toolSetEntry,
         ArmorSetEntry armorSetEntry,
-        Set<MultiblockEntry> linkedMultiblocks
+        Set<MultiblockEntry> linkedMultiblocks,
+        Set<CatalystType> supportedCatalysts
 ) {
 
     public boolean hasBlockEntity() {
         return blockEntity != null;
+    }
+
+    /**
+     * Universal F8 gate. Non-material entries route through the {@link Entries} config toggle;
+     * material entries are gated per product type elsewhere, so they report enabled here.
+     * Read live (per call) so a config reload takes effect without a restart.
+     */
+    public boolean isEnabled() {
+        if (materialEntry != null) return true;
+        return Entries.isEnabled(name);
     }
 
     public boolean hasMenu() {
@@ -62,6 +75,10 @@ public record ModEntry (
 
     public boolean hasArmorSet() {
         return armorSetEntry != null;
+    }
+
+    public boolean hasCatalysts() {
+        return supportedCatalysts != null && !supportedCatalysts.isEmpty();
     }
 
     public DeferredBlock<Block> block() {

@@ -5,6 +5,8 @@ import dev.emi.emi.api.recipe.EmiRecipeCategory;
 import dev.emi.emi.api.stack.EmiIngredient;
 import dev.emi.emi.api.stack.EmiStack;
 import dev.emi.emi.api.widget.WidgetHolder;
+import igentuman.modtemplate.recipe.FluidOutput;
+import igentuman.modtemplate.recipe.ItemOutput;
 import igentuman.modtemplate.recipe.UniversalProcessorRecipe;
 import igentuman.modtemplate.registration.ModEntry;
 import igentuman.modtemplate.util.caps.FluidCapDefinition;
@@ -32,6 +34,7 @@ public class ProcessorEmiRecipe implements EmiRecipe {
     private final ModEntry modEntry;
     private final List<EmiIngredient> inputs = new ArrayList<>();
     private final List<EmiStack> outputs = new ArrayList<>();
+    private final List<EmiIngredient> outputIngredients = new ArrayList<>();
     private final int width;
     private final int height;
 
@@ -85,18 +88,33 @@ public class ProcessorEmiRecipe implements EmiRecipe {
             }
         }
 
-        List<ItemStack> itemOutputs = recipe.getItemOutputs();
+        List<ItemOutput> itemOutputs = recipe.getItemOutputs();
         for (int i = 0; i < itemOutputCount; i++) {
-            outputs.add(i < itemOutputs.size() ? EmiStack.of(itemOutputs.get(i)) : EmiStack.EMPTY);
-        }
-
-        List<FluidStack> fluidOutputs = recipe.getFluidOutputs();
-        for (int i = 0; i < fluidOutputCount; i++) {
-            if (i < fluidOutputs.size()) {
-                FluidStack fs = fluidOutputs.get(i);
-                outputs.add(EmiStack.of(fs.getFluid(), fs.getAmount()));
+            if (i < itemOutputs.size()) {
+                List<ItemStack> members = itemOutputs.get(i).members();
+                outputs.add(members.isEmpty() ? EmiStack.EMPTY : EmiStack.of(members.getFirst()));
+                outputIngredients.add(ingredientOf(members.stream()
+                        .map(s -> (EmiStack) EmiStack.of(s))
+                        .toList()));
             } else {
                 outputs.add(EmiStack.EMPTY);
+                outputIngredients.add(EmiStack.EMPTY);
+            }
+        }
+
+        List<FluidOutput> fluidOutputs = recipe.getFluidOutputs();
+        for (int i = 0; i < fluidOutputCount; i++) {
+            if (i < fluidOutputs.size()) {
+                List<FluidStack> members = fluidOutputs.get(i).members();
+                outputs.add(members.isEmpty()
+                        ? EmiStack.EMPTY
+                        : EmiStack.of(members.getFirst().getFluid(), members.getFirst().getAmount()));
+                outputIngredients.add(ingredientOf(members.stream()
+                        .map(fs -> (EmiStack) EmiStack.of(fs.getFluid(), fs.getAmount()))
+                        .toList()));
+            } else {
+                outputs.add(EmiStack.EMPTY);
+                outputIngredients.add(EmiStack.EMPTY);
             }
         }
 
@@ -155,13 +173,19 @@ public class ProcessorEmiRecipe implements EmiRecipe {
         x += OUTPUT_GAP;
 
         for (int i = 0; i < itemOutputCount; i++) {
-            widgets.addSlot(outputs.get(i), x, y).recipeContext(this);
+            widgets.addSlot(outputIngredients.get(i), x, y).recipeContext(this);
             x += SLOT_SPACING;
         }
 
         for (int i = 0; i < fluidOutputCount; i++) {
-            widgets.addSlot(outputs.get(itemOutputCount + i), x, y).drawBack(true).recipeContext(this);
+            widgets.addSlot(outputIngredients.get(itemOutputCount + i), x, y).drawBack(true).recipeContext(this);
             x += SLOT_SPACING;
         }
+    }
+
+    private static EmiIngredient ingredientOf(List<EmiStack> stacks) {
+        if (stacks.isEmpty()) return EmiStack.EMPTY;
+        if (stacks.size() == 1) return stacks.get(0);
+        return EmiIngredient.of(stacks.stream().map(s -> (EmiIngredient) s).toList());
     }
 }

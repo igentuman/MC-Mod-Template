@@ -1,7 +1,11 @@
 package igentuman.modtemplate.setup;
 
 import igentuman.modtemplate.setup.level.ConfigurableOrePlacement;
+import net.minecraft.core.particles.ParticleType;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.world.effect.MobEffect;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.item.ArmorMaterial;
 import net.minecraft.world.item.CreativeModeTab;
@@ -11,6 +15,7 @@ import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.levelgen.placement.PlacementModifierType;
 import net.minecraft.world.level.material.Fluid;
 import net.neoforged.bus.api.IEventBus;
+import net.neoforged.neoforge.attachment.AttachmentType;
 import net.neoforged.neoforge.fluids.FluidType;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredRegister;
@@ -31,6 +36,11 @@ public class Registers {
     public static final DeferredRegister<ArmorMaterial> ARMOR_MATERIALS = DeferredRegister.create(Registries.ARMOR_MATERIAL, MODID);
     public static final DeferredRegister<PlacementModifierType<?>> PLACEMENT_MODIFIER_TYPES =
         DeferredRegister.create(Registries.PLACEMENT_MODIFIER_TYPE, MODID);
+    public static final DeferredRegister<ParticleType<?>> PARTICLE_TYPES = DeferredRegister.create(Registries.PARTICLE_TYPE, MODID);
+    public static final DeferredRegister<EntityType<?>> ENTITY_TYPES = DeferredRegister.create(Registries.ENTITY_TYPE, MODID);
+    public static final DeferredRegister<SoundEvent> SOUND_EVENTS = DeferredRegister.create(Registries.SOUND_EVENT, MODID);
+    public static final DeferredRegister<MobEffect> MOB_EFFECTS = DeferredRegister.create(Registries.MOB_EFFECT, MODID);
+    public static final DeferredRegister<AttachmentType<?>> ATTACHMENT_TYPES = DeferredRegister.create(NeoForgeRegistries.Keys.ATTACHMENT_TYPES, MODID);
 
     @SuppressWarnings({"unchecked", "rawtypes"})
     public static final DeferredHolder<PlacementModifierType<?>, PlacementModifierType<?>> CONFIGURABLE_ORE_PLACEMENT =
@@ -49,5 +59,10 @@ public class Registers {
         FLUIDS.register(modEventBus);
         ARMOR_MATERIALS.register(modEventBus);
         PLACEMENT_MODIFIER_TYPES.register(modEventBus);
+        PARTICLE_TYPES.register(modEventBus);
+        ENTITY_TYPES.register(modEventBus);
+        SOUND_EVENTS.register(modEventBus);
+        MOB_EFFECTS.register(modEventBus);
+        ATTACHMENT_TYPES.register(modEventBus);
     }
 }

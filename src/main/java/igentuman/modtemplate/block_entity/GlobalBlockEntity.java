@@ -493,6 +493,7 @@ public class GlobalBlockEntity extends BlockEntity {
      * Override in subclasses to add server-side logic (processing, energy consumption, etc.).
      */
     public void serverTick() {
+        if (name != null && !ModEntries.isEnabled(name)) return;
         contentHandler.tick();
         recipeInfo.tick();
         if(recipeInfo.changed || wasChanged) {

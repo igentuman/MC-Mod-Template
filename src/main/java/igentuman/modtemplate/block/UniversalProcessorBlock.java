@@ -3,6 +3,7 @@ package igentuman.modtemplate.block;
 import com.mojang.serialization.MapCodec;
 import igentuman.modtemplate.block_entity.GlobalBlockEntity;
 import igentuman.modtemplate.block_entity.UniversalProcessorBE;
+import igentuman.modtemplate.setup.ModEntries;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerPlayer;
@@ -84,6 +85,9 @@ public class UniversalProcessorBlock extends BaseEntityBlock {
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos,
                                                 Player player, BlockHitResult hitResult) {
         if (!level.isClientSide && player instanceof ServerPlayer serverPlayer) {
+            if (!ModEntries.isEnabled(name)) {
+                return InteractionResult.sidedSuccess(level.isClientSide);
+            }
             BlockEntity be = level.getBlockEntity(pos);
             if (be instanceof UniversalProcessorBE) {
                 serverPlayer.openMenu((UniversalProcessorBE) be, pos);

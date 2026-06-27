@@ -13,8 +13,7 @@
   ],
   "fluid_outputs": [
     {
-      "amount": 1000,
-      "id": "minecraft:lava"
+      "fluid": "minecraft:lava"
     }
   ],
   "item_inputs": [

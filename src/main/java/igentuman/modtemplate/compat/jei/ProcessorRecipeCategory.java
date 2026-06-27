@@ -1,6 +1,8 @@
 package igentuman.modtemplate.compat.jei;
 
 import igentuman.modtemplate.Main;
+import igentuman.modtemplate.recipe.FluidOutput;
+import igentuman.modtemplate.recipe.ItemOutput;
 import igentuman.modtemplate.recipe.UniversalProcessorRecipe;
 import igentuman.modtemplate.registration.ModEntry;
 import igentuman.modtemplate.util.caps.FluidCapDefinition;
@@ -142,26 +144,32 @@ public class ProcessorRecipeCategory implements IRecipeCategory<UniversalProcess
         // Gap before outputs
         x += OUTPUT_GAP;
 
-        // Item output slots
-        List<ItemStack> itemOutputs = recipe.getItemOutputs();
+        // Item output slots (tag outputs show all members, primary first)
+        List<ItemOutput> itemOutputs = recipe.getItemOutputs();
         for (int i = 0; i < itemOutputCount; i++) {
             if (i < itemOutputs.size()) {
-                builder.addSlot(RecipeIngredientRole.OUTPUT, x, y)
-                        .addItemStack(itemOutputs.get(i));
+                List<ItemStack> members = itemOutputs.get(i).members();
+                var slot = builder.addSlot(RecipeIngredientRole.OUTPUT, x, y);
+                if (!members.isEmpty()) slot.addItemStacks(members);
             } else {
                 builder.addSlot(RecipeIngredientRole.OUTPUT, x, y);
             }
             x += SLOT_SPACING;
         }
 
-        // Fluid output slots
-        List<FluidStack> fluidOutputs = recipe.getFluidOutputs();
+        // Fluid output slots (tag outputs show all members, primary first)
+        List<FluidOutput> fluidOutputs = recipe.getFluidOutputs();
         for (int i = 0; i < fluidOutputCount; i++) {
             if (i < fluidOutputs.size()) {
-                FluidStack fs = fluidOutputs.get(i);
-                builder.addSlot(RecipeIngredientRole.OUTPUT, x, y)
-                        .addFluidStack(fs.getFluid(), fs.getAmount())
-                        .setFluidRenderer(fs.getAmount(), false, SLOT_SIZE - 2, SLOT_SIZE - 2);
+                List<FluidStack> members = fluidOutputs.get(i).members();
+                var slot = builder.addSlot(RecipeIngredientRole.OUTPUT, x, y);
+                int amount = members.isEmpty() ? 0 : members.getFirst().getAmount();
+                for (FluidStack fs : members) {
+                    slot.addFluidStack(fs.getFluid(), fs.getAmount());
+                }
+                if (amount > 0) {
+                    slot.setFluidRenderer(amount, false, SLOT_SIZE - 2, SLOT_SIZE - 2);
+                }
             } else {
                 builder.addSlot(RecipeIngredientRole.OUTPUT, x, y);
             }

@@ -22,6 +22,10 @@ A universal template for building Minecraft mods on **NeoForge 1.21.1**. The cor
 - **Automatic ore world generation** - `addMetalOreMaterial` / `addCrystalOreMaterial` auto-registers configured features, placed features, and biome modifiers; height range and vein counts driven by a live TOML config via `WorldGen`
 - **Multiblock system** - declare controller + ports + casing/interior or an authored NBT structure via `MultiblockEntryBuilder`; auto-wires validator, off-thread tick executor, block-change listener, persistence, and client sync
 - **Tool & armor sets** - register a full tool set (`addToolSet`) or armor set (`addArmorSet`) in one call, with per-slot factory overrides for custom item classes
+- **Per-entry config gating** - every `ModEntryBuilder` registration gets an individual TOML toggle in `entries.toml`; disabling makes the entry inert (skips tick, won't open its GUI) and hides it from creative tabs + JEI/EMI, with runtime gating that responds to config reload
+- **Extra registry builders** - one-call registration for `ParticleType`, `EntityType`, `SoundEvent`, `MobEffect`, plus per-world and per-entity persistent data backed by `AttachmentType` (`addParticleType`, `addEntityType`, `addSoundEvent`, `addMobEffect`, `addWorldCapability`, `addEntityCapability`)
+- **Processor catalysts** - declare supported catalyst types per processor (`energy` / `speed` / `efficiency`); each type gets its own catalyst slot, auto-attaches matching catalyst items, and runs `preTick`/`postTick` hooks scaled by stack count (`addCatalyst`, `.catalysts(...)`)
+- **Tag-based recipe outputs** - recipe item/fluid outputs may be tags, resolved to one concrete stack at production time via a `mod_tag_priority` config; empty item tags drop the recipe at load via NeoForge conditions, empty fluid tags via the runtime completeness gate
 
 ## Auto-Registered Components
 
@@ -54,6 +58,13 @@ When you use `ModEntryBuilder`, the following registries are populated automatic
 | **Configured Feature** | Datapack / worldgen | Material has `worldgenQty > 0` (default for `metalOre` / `crystalOre`) |
 | **Placed Feature** | Datapack / worldgen | Same |
 | **Biome Modifier** | Datapack / worldgen | Same; targets `IS_OVERWORLD` biomes |
+| **ParticleType** | `PARTICLE_TYPES` | `addParticleType(...)` is called |
+| **EntityType** | `ENTITY_TYPES` | `addEntityType(...)` is called |
+| **SoundEvent** | `SOUND_EVENTS` | `addSoundEvent(...)` is called |
+| **MobEffect** | `MOB_EFFECTS` | `addMobEffect(...)` is called |
+| **AttachmentType** (world / entity data) | `ATTACHMENT_TYPES` | `addWorldCapability(...)` / `addEntityCapability(...)` |
+| **Catalyst** (item + behavior) | `ITEMS` / `CatalystRegistry` | `addCatalyst(...)` is called |
+| **Per-entry config toggle** | `entries.toml` | Automatic for every non-material entry |
 
 
 ## For Developers: Building Your Own Mod
@@ -85,6 +96,10 @@ With the mod ID in place, define your content inside [`setup/ModEntries.java`](.
 - [Custom Block Entities](./docs/custom-block-entities.md) - custom block/BE/container/screen classes
 - [Side Configuration System](./docs/side-configuration.md) - per-face push/pull config for machines
 - [Multiblocks](./docs/multiblocks.md) - controller + ports + cubic/NBT validator, off-thread tick logic
+- [Entry Config Gating](./docs/entry-config-gating.md) - per-entry enable/disable toggles in `entries.toml`
+- [Registry Builders](./docs/registry-builders.md) - particle, entity, sound, mob effect, world/entity data
+- [Processor Catalysts](./docs/catalysts.md) - energy/speed/efficiency catalysts with per-tick hooks
+- [Tag-Based Recipe Outputs](./docs/tag-outputs.md) - tag outputs resolved via `mod_tag_priority`
 - [JEI Integration](./docs/jei-integration.md) - automatic and custom recipe categories
 - [KubeJS Support](./docs/kubejs-support.md) - script processor recipes with KubeJS
 - [ComputerCraft Support](./docs/cc-support.md) - Lua peripheral API for all machines
@@ -117,9 +132,16 @@ src/main/java/igentuman/modtemplate/
     MultiblockPartBlock.java         - Port/part block for a multiblock
   block_entity/
     GlobalBlockEntity.java           - Base block entity (energy, inventory, fluid, side config, tick)
-    UniversalProcessorBE.java        - Thin subclass wiring capabilities from ModEntry config
+    UniversalProcessorBE.java        - Thin subclass wiring capabilities + catalysts from ModEntry config
     MultiblockControllerBE.java      - Controller BE, bridges block lifecycle to MultiblockHandler
     MultiblockPartBE.java            - Port BE with controller back-reference
+    catalyst/
+      CatalystType.java              - energy / speed / efficiency
+      Catalyst.java                  - Abstract behavior (host, power, preTick/postTick)
+      CatalystFactory.java           - host -> Catalyst factory interface
+      CatalystDef.java               - Registered catalyst (item + type + factory)
+      CatalystRegistry.java          - type -> defs map
+      EnergyCatalyst.java / SpeedCatalyst.java / EfficiencyCatalyst.java - reference catalysts
   multiblock/
     MultiblockEntry.java             - Registered multiblock (validator/logic/cache suppliers)
     MultiblockEntryBuilder.java      - Fluent builder
@@ -143,6 +165,9 @@ src/main/java/igentuman/modtemplate/
   recipe/
     UniversalProcessorRecipe.java    - Default recipe implementation
     UniversalProcessorRecipeSerializer.java
+    ItemOutput.java                  - Item output union (concrete item OR item tag) + codec
+    FluidOutput.java                 - Fluid output union (concrete fluid OR fluid tag) + codec
+    TagOutputResolver.java           - Resolves tag outputs via mod_tag_priority (cached)
   datagen/
     ModBlockStateProvider.java       - Block state & model datagen
     ModItemModelProvider.java        - Item model datagen
@@ -164,6 +189,10 @@ src/main/java/igentuman/modtemplate/
     ModDimensions.java               - Stub for custom dimension registration
   config/
     WorldGen.java                    - TOML config (min/max height, vein size, veins per chunk)
+    Entries.java                     - Per-entry enable toggles (entries.toml)
+    Materials.java                   - Per-material per-product-type toggles (materials.toml)
+    Processors.java                  - Thin alias delegating to Entries (fork compat)
+    Common.java                      - mod_tag_priority list for tag-output resolution (common.toml)
   compat/
     jei/ModJeiPlugin.java            - Dynamic JEI integration
     jei/ProcessorRecipeCategory.java - JEI recipe category renderer
@@ -183,6 +212,10 @@ src/main/java/igentuman/modtemplate/
 - [Custom Block Entities](./docs/custom-block-entities.md) - Add custom Block, BlockEntity, Container, and Screen classes
 - [Side Configuration System](./docs/side-configuration.md) - Per-slot, per-face push/pull configuration for machines
 - [Multiblocks](./docs/multiblocks.md) - Declare controllers, ports, cubic/NBT validators, and off-thread tick logic via `MultiblockEntryBuilder`
+- [Entry Config Gating](./docs/entry-config-gating.md) - Per-entry enable/disable toggles, runtime gating, and how disabling behaves
+- [Registry Builders](./docs/registry-builders.md) - Register `ParticleType`, `EntityType`, `SoundEvent`, `MobEffect`, and world/entity data
+- [Processor Catalysts](./docs/catalysts.md) - Energy/speed/efficiency catalysts with per-tick hooks and per-type slots
+- [Tag-Based Recipe Outputs](./docs/tag-outputs.md) - Tag item/fluid outputs resolved via `mod_tag_priority`, with datagen conditions
 - [JEI Integration](./docs/jei-integration.md) - Automatic and custom JEI recipe category setup
 - [KubeJS Support](./docs/kubejs-support.md) - Script processor recipes with KubeJS
 - [ComputerCraft Support](./docs/cc-support.md) - Lua peripheral API, all functions, and example scripts
@@ -201,10 +234,6 @@ Requires **Java 21**.
 ./gradlew runData        # Run data generators
 ./gradlew clean          # Clean build artifacts
 ```
-
-## Planned Features
-
-- **Dynamic config for entries** - allow players to disable items/blocks via config, excluding them from creative tabs and JEI
 
 ## License
 

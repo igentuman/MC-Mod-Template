@@ -9,8 +9,7 @@
   ],
   "item_outputs": [
     {
-      "count": 1,
-      "id": "minecraft:sand"
+      "item": "minecraft:sand"
     }
   ],
   "process_time": 2000

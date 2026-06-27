@@ -6,6 +6,10 @@ import igentuman.modtemplate.util.caps.FluidCapDefinition;
 import igentuman.modtemplate.util.caps.ItemCapDefinition;
 import igentuman.modtemplate.block.UniversalProcessorBlock;
 import igentuman.modtemplate.block_entity.UniversalProcessorBE;
+import igentuman.modtemplate.block_entity.catalyst.CatalystDef;
+import igentuman.modtemplate.block_entity.catalyst.CatalystFactory;
+import igentuman.modtemplate.block_entity.catalyst.CatalystRegistry;
+import igentuman.modtemplate.block_entity.catalyst.CatalystType;
 import igentuman.modtemplate.container.MultiblockControllerContainer;
 import igentuman.modtemplate.container.MultiblockPortContainer;
 import igentuman.modtemplate.container.UniversalProcessorContainer;
@@ -16,6 +20,12 @@ import igentuman.modtemplate.block_entity.MultiblockPartBE;
 import igentuman.modtemplate.recipe.UniversalProcessorRecipe;
 import igentuman.modtemplate.recipe.UniversalProcessorRecipeSerializer;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.particles.ParticleType;
+import net.minecraft.core.particles.SimpleParticleType;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.world.effect.MobEffect;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.MenuType;
 import net.minecraft.core.Holder;
@@ -35,11 +45,14 @@ import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.MapColor;
+import net.neoforged.neoforge.attachment.AttachmentType;
 import net.neoforged.neoforge.registries.DeferredBlock;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredItem;
 import org.apache.commons.lang3.function.TriFunction;
 
+import java.util.Arrays;
+import java.util.EnumSet;
 import java.util.Set;
 import java.util.function.BiFunction;
 import java.util.function.Supplier;
@@ -79,6 +92,7 @@ public class ModEntryBuilder {
     private TriFunction<Holder<ArmorMaterial>, ArmorItem.Type, Item.Properties, ? extends Item> leggingsFactory;
     private TriFunction<Holder<ArmorMaterial>, ArmorItem.Type, Item.Properties, ? extends Item> bootsFactory;
     private DeferredHolder<BlockEntityType<?>, BlockEntityType<?>> registeredBe;
+    private Set<CatalystType> supportedCatalysts = Set.of();
 
     private ModEntryBuilder(String name) {
         this.name = name;
@@ -266,6 +280,25 @@ public class ModEntryBuilder {
         return this;
     }
 
+    /**
+     * Declares which catalyst types this processor accepts. One catalyst slot is allocated
+     * per type (in {@link CatalystType} ordinal order) during {@link #build()}.
+     */
+    public ModEntryBuilder catalysts(CatalystType... types) {
+        this.supportedCatalysts = types.length == 0 ? Set.of() : EnumSet.copyOf(Arrays.asList(types));
+        return this;
+    }
+
+    /**
+     * Registers a catalyst: creates the catalyst item and records a {@link CatalystDef} so any
+     * processor supporting {@code type} auto-attaches it. The item participates in F8 gating.
+     */
+    public static ModEntry addCatalyst(String name, CatalystType type, CatalystFactory factory) {
+        ModEntry entry = add(name).item(() -> new Item(new Item.Properties())).build();
+        CatalystRegistry.register(new CatalystDef(entry.item(), type, factory));
+        return entry;
+    }
+
     @SuppressWarnings("unchecked")
     public static ModEntryBuilder addMultiblockController(String name) {
         ModEntryBuilder b = add(name);
@@ -306,7 +339,7 @@ public class ModEntryBuilder {
                         CONTAINERS.register(name, () -> IMenuTypeExtension.create(
                                 (IContainerFactory<MultiblockPortContainer>) MultiblockPortContainer::new));
 
-        ModEntry entry = new ModEntry(name, block, item, menu, beHolder[0], false, null, null, null, null, null, null, null, null, null, Set.of());
+        ModEntry entry = new ModEntry(name, block, item, menu, beHolder[0], false, null, null, null, null, null, null, null, null, null, Set.of(), Set.of());
         ENTRIES.put(name, entry);
         return entry;
     }
@@ -326,6 +359,41 @@ public class ModEntryBuilder {
                 .withEnergyInput(100000)
                 .withLayout(SlotsLayout.ONE_TO_ONE)
                 .withRecipes();
+    }
+
+    // ---- Leaf registry factories ----
+    // These vanilla registries have no slot in the ModEntry record, so the factory
+    // returns its own DeferredHolder directly. Client-side wiring (particle providers,
+    // entity renderers/attributes) is the caller's responsibility in their own setup listener.
+
+    public static DeferredHolder<ParticleType<?>, SimpleParticleType> addParticleType(String name, boolean overrideLimiter) {
+        return PARTICLE_TYPES.register(name, () -> new SimpleParticleType(overrideLimiter) {});
+    }
+
+    public static <T extends Entity> DeferredHolder<EntityType<?>, EntityType<T>> addEntityType(String name, EntityType.Builder<T> builder) {
+        return ENTITY_TYPES.register(name, () -> builder.build(name));
+    }
+
+    public static DeferredHolder<SoundEvent, SoundEvent> addSoundEvent(String name) {
+        return SOUND_EVENTS.register(name, () -> SoundEvent.createVariableRangeEvent(rl(name)));
+    }
+
+    public static DeferredHolder<MobEffect, MobEffect> addMobEffect(String name, Supplier<MobEffect> factory) {
+        return MOB_EFFECTS.register(name, factory);
+    }
+
+    // ---- Persistent data builders (backed by AttachmentType) ----
+    // NeoForge 1.21.1 has no "level capability" type; per-world and per-entity persistent data
+    // both use AttachmentType. The holder is attached at use-site: level.getData(holder) for world
+    // data, entity.getData(holder) for entity data. Supply a fully-built AttachmentType via the
+    // factory, e.g. () -> AttachmentType.builder(MyData::new).serialize(MyData.CODEC).build().
+
+    public static <T> DeferredHolder<AttachmentType<?>, AttachmentType<T>> addWorldCapability(String name, Supplier<AttachmentType<T>> attachmentFactory) {
+        return ATTACHMENT_TYPES.register(name, attachmentFactory);
+    }
+
+    public static <T> DeferredHolder<AttachmentType<?>, AttachmentType<T>> addEntityCapability(String name, Supplier<AttachmentType<T>> attachmentFactory) {
+        return ATTACHMENT_TYPES.register(name, attachmentFactory);
     }
 
     public <B extends Block> ModEntryBuilder block(Supplier<B> blockSupplier) {
@@ -466,7 +534,12 @@ public class ModEntryBuilder {
                     helmetFactory, chestplateFactory, leggingsFactory, bootsFactory);
         }
 
-        ModEntry entry = new ModEntry(name, block, item, menu, blockEntity, recipeTypeSupplier != null, recipeType, recipeSerializer, material, itemCapDefinition, fluidCapDefinition, energy, slotsLayout, toolSetEntry, armorSetEntry, Set.of());
+        if (!supportedCatalysts.isEmpty()) {
+            if (itemCapDefinition == null) itemCapDefinition = ItemCapDefinition.create();
+            itemCapDefinition.catalyst(supportedCatalysts.size());
+        }
+
+        ModEntry entry = new ModEntry(name, block, item, menu, blockEntity, recipeTypeSupplier != null, recipeType, recipeSerializer, material, itemCapDefinition, fluidCapDefinition, energy, slotsLayout, toolSetEntry, armorSetEntry, Set.of(), supportedCatalysts);
         ENTRIES.put(name, entry);
         return entry;
 

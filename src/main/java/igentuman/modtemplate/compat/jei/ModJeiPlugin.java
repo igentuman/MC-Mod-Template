@@ -2,7 +2,6 @@ package igentuman.modtemplate.compat.jei;
 
 import igentuman.modtemplate.Main;
 import igentuman.modtemplate.compat.ae2.JEI2PatternEncoderTransfer;
-import igentuman.modtemplate.config.Processors;
 import igentuman.modtemplate.multiblock.MultiblockEntry;
 import igentuman.modtemplate.multiblock.MultiblockRegistry;
 import igentuman.modtemplate.recipe.UniversalProcessorRecipe;
@@ -48,7 +47,7 @@ public class ModJeiPlugin implements IModPlugin {
         var guiHelper = registration.getJeiHelpers().getGuiHelper();
 
         for (ModEntry entry : ModEntries.ENTRIES.values()) {
-            if (!entry.hasRecipes() || !Processors.isEnabled(entry.name())) continue;
+            if (!entry.hasRecipes() || !entry.isEnabled()) continue;
             RecipeType<UniversalProcessorRecipe> jeiType = getOrCreateRecipeType(entry);
             registration.addRecipeCategories(new ProcessorRecipeCategory(guiHelper, entry, jeiType));
         }
@@ -59,7 +58,7 @@ public class ModJeiPlugin implements IModPlugin {
     @Override
     public void registerRecipeCatalysts(IRecipeCatalystRegistration registration) {
         for (ModEntry entry : ModEntries.ENTRIES.values()) {
-            if (!entry.hasRecipes() || !entry.hasItem() || !Processors.isEnabled(entry.name())) continue;
+            if (!entry.hasRecipes() || !entry.hasItem() || !entry.isEnabled()) continue;
             RecipeType<UniversalProcessorRecipe> jeiType = getOrCreateRecipeType(entry);
             registration.addRecipeCatalyst(new ItemStack(entry.item().get()), jeiType);
         }
@@ -69,7 +68,7 @@ public class ModJeiPlugin implements IModPlugin {
     public void registerRecipeTransferHandlers(IRecipeTransferRegistration registration) {
         if (!ModList.get().isLoaded("ae2")) return;
         for (ModEntry entry : ModEntries.ENTRIES.values()) {
-            if (!entry.hasRecipes() || !Processors.isEnabled(entry.name())) continue;
+            if (!entry.hasRecipes() || !entry.isEnabled()) continue;
             RecipeType<UniversalProcessorRecipe> jeiType = getOrCreateRecipeType(entry);
             registration.addRecipeTransferHandler(new JEI2PatternEncoderTransfer(jeiType), jeiType);
         }
@@ -81,7 +80,7 @@ public class ModJeiPlugin implements IModPlugin {
         RecipeManager recipeManager = Minecraft.getInstance().level.getRecipeManager();
 
         for (ModEntry entry : ModEntries.ENTRIES.values()) {
-            if (!entry.hasRecipes() || !Processors.isEnabled(entry.name())) continue;
+            if (!entry.hasRecipes() || !entry.isEnabled()) continue;
 
             RecipeType<UniversalProcessorRecipe> jeiType = getOrCreateRecipeType(entry);
             net.minecraft.world.item.crafting.RecipeType<?> mcType = entry.recipeType().get();

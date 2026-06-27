@@ -25,8 +25,8 @@ public class UniversalProcessorRecipe implements Recipe<ProcessorRecipeInput> {
     private final String processorName;
     private final List<SizedIngredient> itemInputs;
     private final List<SizedFluidIngredient> fluidInputs;
-    private final List<ItemStack> itemOutputs;
-    private final List<FluidStack> fluidOutputs;
+    private final List<ItemOutput> itemOutputs;
+    private final List<FluidOutput> fluidOutputs;
     private final int processTime;
     private final int energyPerTick;
 
@@ -34,8 +34,8 @@ public class UniversalProcessorRecipe implements Recipe<ProcessorRecipeInput> {
             String processorName,
             List<SizedIngredient> itemInputs,
             List<SizedFluidIngredient> fluidInputs,
-            List<ItemStack> itemOutputs,
-            List<FluidStack> fluidOutputs,
+            List<ItemOutput> itemOutputs,
+            List<FluidOutput> fluidOutputs,
             int processTime,
             int energyPerTick
     ) {
@@ -69,7 +69,7 @@ public class UniversalProcessorRecipe implements Recipe<ProcessorRecipeInput> {
 
     @Override
     public ItemStack assemble(ProcessorRecipeInput input, HolderLookup.Provider registries) {
-        return itemOutputs.isEmpty() ? ItemStack.EMPTY : itemOutputs.getFirst().copy();
+        return itemOutputs.isEmpty() ? ItemStack.EMPTY : itemOutputs.getFirst().resolve();
     }
 
     @Override
@@ -79,7 +79,7 @@ public class UniversalProcessorRecipe implements Recipe<ProcessorRecipeInput> {
 
     @Override
     public ItemStack getResultItem(HolderLookup.Provider registries) {
-        return itemOutputs.isEmpty() ? ItemStack.EMPTY : itemOutputs.getFirst().copy();
+        return itemOutputs.isEmpty() ? ItemStack.EMPTY : itemOutputs.getFirst().resolve();
     }
 
     @Override
@@ -120,12 +120,22 @@ public class UniversalProcessorRecipe implements Recipe<ProcessorRecipeInput> {
         return fluidInputs;
     }
 
-    public List<ItemStack> getItemOutputs() {
+    public List<ItemOutput> getItemOutputs() {
         return itemOutputs;
     }
 
-    public List<FluidStack> getFluidOutputs() {
+    public List<FluidOutput> getFluidOutputs() {
         return fluidOutputs;
+    }
+
+    /** Resolves item output {@code i} to a concrete stack at production time. */
+    public ItemStack getOutputStack(int i) {
+        return itemOutputs.get(i).resolve();
+    }
+
+    /** Resolves fluid output {@code i} to a concrete stack at production time. */
+    public FluidStack getOutputFluidStack(int i) {
+        return fluidOutputs.get(i).resolve();
     }
 
     public int getProcessTime() {
@@ -143,11 +153,11 @@ public class UniversalProcessorRecipe implements Recipe<ProcessorRecipeInput> {
         for (SizedFluidIngredient sfi : fluidInputs) {
             if (sfi.ingredient().isEmpty()) return false;
         }
-        for (ItemStack stack : itemOutputs) {
-            if (stack.isEmpty()) return false;
+        for (ItemOutput output : itemOutputs) {
+            if (!output.isComplete()) return false;
         }
-        for (FluidStack stack : fluidOutputs) {
-            if (stack.isEmpty()) return false;
+        for (FluidOutput output : fluidOutputs) {
+            if (!output.isComplete()) return false;
         }
         return true;
     }

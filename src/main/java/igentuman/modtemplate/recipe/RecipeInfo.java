@@ -31,6 +31,8 @@ public class RecipeInfo {
 
     public boolean stuck = false;
     public boolean changed = false;
+    /** True only on the tick an operation's outputs were produced; read by catalysts. */
+    public boolean justProduced = false;
     public int ticks = 0;
     public int ticksNeeded = 0;
     public int energyPerTick = 0;
@@ -51,6 +53,7 @@ public class RecipeInfo {
 
     public void tick() {
         changed = false;
+        justProduced = false;
         if (!be.supportRecipes()) {
             return;
         }
@@ -61,6 +64,7 @@ public class RecipeInfo {
             }
             changed = true;
             stuck = false;
+            justProduced = true;
         }
 
         if (!hasRecipe()) {
@@ -95,7 +99,20 @@ public class RecipeInfo {
 
             if (!produceOutputs()) {
                 stuck = true;
+            } else {
+                justProduced = true;
             }
+        }
+    }
+
+    /**
+     * Restores catalyst-mutable knobs to their per-recipe baseline. Called by the host BE
+     * each tick before catalyst preTicks so catalyst effects reapply fresh and never compound.
+     */
+    public void resetCatalystModifiers() {
+        multiplier = 1;
+        if (recipe instanceof UniversalProcessorRecipe upr) {
+            energyPerTick = upr.getEnergyPerTick();
         }
     }
 
@@ -109,8 +126,8 @@ public class RecipeInfo {
         ItemCapDefinition itemCap = entry.itemCap();
         FluidCapDefinition fluidCap = entry.fluidCap();
 
-        List<ItemStack> itemOutputs = upr.getItemOutputs();
-        List<FluidStack> fluidOutputs = upr.getFluidOutputs();
+        int itemOutputSize = upr.getItemOutputs().size();
+        int fluidOutputSize = upr.getFluidOutputs().size();
 
         // Determine output slot range: output slots start right after input slots
         int outputSlotStart = (itemCap != null) ? itemCap.inputSlots : 0;
@@ -120,12 +137,12 @@ public class RecipeInfo {
         int outputTankStart = (fluidCap != null) ? fluidCap.inputTanks.size() : 0;
         int outputTankCount = (fluidCap != null) ? fluidCap.outputTanks.size() : 0;
 
-        // Check if all item outputs can fit
+        // Check if all item outputs can fit (tags resolved to concrete stacks here)
         if (be.contentHandler.hasItemCapability()) {
             var itemHandler = be.contentHandler.getItemHandler();
-            for (int i = 0; i < itemOutputs.size(); i++) {
+            for (int i = 0; i < itemOutputSize; i++) {
                 if (i >= outputSlotCount) return false;
-                ItemStack output = itemOutputs.get(i);
+                ItemStack output = upr.getOutputStack(i);
                 int slot = outputSlotStart + i;
                 ItemStack existing = itemHandler.getStackInSlot(slot);
                 if (!existing.isEmpty()) {
@@ -133,34 +150,35 @@ public class RecipeInfo {
                     if (existing.getCount() + output.getCount() > existing.getMaxStackSize()) return false;
                 }
             }
-        } else if (!itemOutputs.isEmpty()) {
+        } else if (itemOutputSize > 0) {
             return false;
         }
 
         // Check if all fluid outputs can fit
         if (be.contentHandler.hasFluidCapability()) {
             var fluidHandler = be.contentHandler.getFluidHandler();
-            for (int i = 0; i < fluidOutputs.size(); i++) {
+            for (int i = 0; i < fluidOutputSize; i++) {
                 if (i >= outputTankCount) return false;
                 int tankIdx = outputTankStart + i;
-                FluidStack output = fluidOutputs.get(i);
+                FluidStack output = upr.getOutputFluidStack(i);
                 int filled = fluidHandler.fillTank(tankIdx, output, IFluidHandler.FluidAction.SIMULATE);
                 if (filled < output.getAmount()) return false;
             }
-        } else if (!fluidOutputs.isEmpty()) {
+        } else if (fluidOutputSize > 0) {
             return false;
         }
 
         // All checks passed - place outputs
         if (be.contentHandler.hasItemCapability()) {
             var itemHandler = be.contentHandler.getItemHandler();
-            for (int i = 0; i < itemOutputs.size(); i++) {
+            for (int i = 0; i < itemOutputSize; i++) {
                 int slot = outputSlotStart + i;
+                ItemStack output = upr.getOutputStack(i);
                 ItemStack existing = itemHandler.getStackInSlot(slot);
                 if (existing.isEmpty()) {
-                    itemHandler.setStackInSlot(slot, itemOutputs.get(i).copy());
+                    itemHandler.setStackInSlot(slot, output);
                 } else {
-                    existing.grow(itemOutputs.get(i).getCount());
+                    existing.grow(output.getCount());
                 }
             }
         }
@@ -168,9 +186,9 @@ public class RecipeInfo {
         // Place fluid outputs
         if (be.contentHandler.hasFluidCapability()) {
             var fluidHandler = be.contentHandler.getFluidHandler();
-            for (int i = 0; i < fluidOutputs.size(); i++) {
+            for (int i = 0; i < fluidOutputSize; i++) {
                 int tankIdx = outputTankStart + i;
-                fluidHandler.fillTank(tankIdx, fluidOutputs.get(i).copy(), IFluidHandler.FluidAction.EXECUTE);
+                fluidHandler.fillTank(tankIdx, upr.getOutputFluidStack(i), IFluidHandler.FluidAction.EXECUTE);
             }
         }
 

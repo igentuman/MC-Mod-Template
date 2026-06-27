@@ -70,9 +70,15 @@ public class JEI2PatternEncoderTransfer implements IRecipeTransferHandler<Patter
             }
         }
 
-        outputItems.addAll(recipe.getItemOutputs());
+        for (int i = 0; i < recipe.getItemOutputs().size(); i++) {
+            ItemStack out = recipe.getOutputStack(i);
+            if (!out.isEmpty()) outputItems.add(out);
+        }
 
-        outputFluids.addAll(recipe.getFluidOutputs());
+        for (int i = 0; i < recipe.getFluidOutputs().size(); i++) {
+            FluidStack out = recipe.getOutputFluidStack(i);
+            if (!out.isEmpty()) outputFluids.add(out);
+        }
 
         PacketDistributor.sendToServer(new PacketAE2PatternTransfer(inputItems, inputFluids, outputItems, outputFluids));
         return null;

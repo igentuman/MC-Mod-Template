@@ -69,4 +69,9 @@ public class ModEntries {
     public static ModEntry get(String name) {
         return ENTRIES.getOrDefault(name, null);
     }
+
+    public static boolean isEnabled(String name) {
+        ModEntry entry = get(name);
+        return entry == null || entry.isEnabled();
+    }
 }

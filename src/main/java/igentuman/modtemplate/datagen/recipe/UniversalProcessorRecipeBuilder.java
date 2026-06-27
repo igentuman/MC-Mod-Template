@@ -1,5 +1,7 @@
 package igentuman.modtemplate.datagen.recipe;
 
+import igentuman.modtemplate.recipe.FluidOutput;
+import igentuman.modtemplate.recipe.ItemOutput;
 import igentuman.modtemplate.recipe.UniversalProcessorRecipe;
 import net.minecraft.advancements.Criterion;
 import net.minecraft.core.registries.Registries;
@@ -8,10 +10,13 @@ import net.minecraft.data.recipes.RecipeOutput;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.Item;
-import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.level.ItemLike;
 import net.minecraft.world.level.material.Fluid;
+import net.neoforged.neoforge.common.conditions.ICondition;
+import net.neoforged.neoforge.common.conditions.NotCondition;
+import net.neoforged.neoforge.common.conditions.TagEmptyCondition;
 import net.neoforged.neoforge.common.crafting.SizedIngredient;
 import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.fluids.crafting.SizedFluidIngredient;
@@ -27,8 +32,8 @@ public class UniversalProcessorRecipeBuilder implements RecipeBuilder {
     private final String processorName;
     private final List<SizedIngredient> itemInputs = new ArrayList<>();
     private final List<SizedFluidIngredient> fluidInputs = new ArrayList<>();
-    private final List<ItemStack> itemOutputs = new ArrayList<>();
-    private final List<FluidStack> fluidOutputs = new ArrayList<>();
+    private final List<ItemOutput> itemOutputs = new ArrayList<>();
+    private final List<FluidOutput> fluidOutputs = new ArrayList<>();
     private int processTime = 200;
     private int energyPerTick = 20;
 
@@ -94,19 +99,29 @@ public class UniversalProcessorRecipeBuilder implements RecipeBuilder {
     }
 
     public UniversalProcessorRecipeBuilder itemOutput(ItemLike item, int count) {
-        itemOutputs.add(new ItemStack(item, count));
+        itemOutputs.add(ItemOutput.of(item, count));
+        return this;
+    }
+
+    public UniversalProcessorRecipeBuilder itemOutput(TagKey<Item> tag, int count) {
+        itemOutputs.add(ItemOutput.of(tag, count));
         return this;
     }
 
     // --- Fluid outputs ---
 
     public UniversalProcessorRecipeBuilder fluidOutput(Fluid fluid, int amount) {
-        fluidOutputs.add(new FluidStack(fluid, amount));
+        fluidOutputs.add(FluidOutput.of(fluid, amount));
         return this;
     }
 
     public UniversalProcessorRecipeBuilder fluidOutput(FluidStack fluidStack) {
-        fluidOutputs.add(fluidStack.copy());
+        fluidOutputs.add(FluidOutput.of(fluidStack.getFluid(), fluidStack.getAmount()));
+        return this;
+    }
+
+    public UniversalProcessorRecipeBuilder fluidOutput(TagKey<Fluid> tag, int amount) {
+        fluidOutputs.add(FluidOutput.of(tag, amount));
         return this;
     }
 
@@ -137,7 +152,9 @@ public class UniversalProcessorRecipeBuilder implements RecipeBuilder {
 
     @Override
     public Item getResult() {
-        return itemOutputs.isEmpty() ? null : itemOutputs.getFirst().getItem();
+        if (itemOutputs.isEmpty()) return Items.AIR;
+        ItemOutput first = itemOutputs.getFirst();
+        return first.isTag() ? Items.AIR : first.item();
     }
 
     @Override
@@ -151,7 +168,16 @@ public class UniversalProcessorRecipeBuilder implements RecipeBuilder {
                 processTime,
                 energyPerTick
         );
-        recipeOutput.accept(id, recipe, null);
+        // Item tag outputs get a load-time tag-empty guard so the recipe drops if the tag is empty.
+        // No fluid-tag condition exists in NeoForge 21.1.228; fluid tags fall back to the runtime
+        // isComplete() gate.
+        List<ICondition> conditions = new ArrayList<>();
+        for (ItemOutput output : itemOutputs) {
+            if (output.isTag()) {
+                conditions.add(new NotCondition(new TagEmptyCondition(output.tag())));
+            }
+        }
+        recipeOutput.accept(id, recipe, null, conditions.toArray(new ICondition[0]));
     }
 
     /**

@@ -7,7 +7,6 @@ import dev.emi.emi.api.EmiRegistry;
 import dev.emi.emi.api.recipe.EmiRecipeCategory;
 import dev.emi.emi.api.stack.EmiStack;
 import igentuman.modtemplate.Main;
-import igentuman.modtemplate.config.Processors;
 import igentuman.modtemplate.multiblock.MultiblockEntry;
 import igentuman.modtemplate.multiblock.MultiblockRegistry;
 import igentuman.modtemplate.recipe.UniversalProcessorRecipe;
@@ -48,7 +47,7 @@ public class ModEmiPlugin implements EmiPlugin {
     @Override
     public void register(EmiRegistry registry) {
         for (ModEntry entry : ModEntries.ENTRIES.values()) {
-            if (!entry.hasRecipes() || !Processors.isEnabled(entry.name())) continue;
+            if (!entry.hasRecipes() || !entry.isEnabled()) continue;
             EmiRecipeCategory category = getOrCreateCategory(entry);
             registry.addCategory(category);
             if (entry.hasItem()) {
@@ -59,7 +58,7 @@ public class ModEmiPlugin implements EmiPlugin {
         RecipeManager recipeManager = Minecraft.getInstance().level.getRecipeManager();
 
         for (ModEntry entry : ModEntries.ENTRIES.values()) {
-            if (!entry.hasRecipes() || !Processors.isEnabled(entry.name())) continue;
+            if (!entry.hasRecipes() || !entry.isEnabled()) continue;
             EmiRecipeCategory category = getOrCreateCategory(entry);
 
             @SuppressWarnings("unchecked")

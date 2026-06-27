@@ -6,10 +6,8 @@ import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.RecipeSerializer;
 import net.neoforged.neoforge.common.crafting.SizedIngredient;
-import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.fluids.crafting.SizedFluidIngredient;
 
 import java.util.List;
@@ -34,10 +32,10 @@ public class UniversalProcessorRecipeSerializer implements RecipeSerializer<Univ
                 SizedFluidIngredient.FLAT_CODEC.listOf()
                         .optionalFieldOf("fluid_inputs", List.of())
                         .forGetter(UniversalProcessorRecipe::getFluidInputs),
-                ItemStack.CODEC.listOf()
+                ItemOutput.CODEC.listOf()
                         .optionalFieldOf("item_outputs", List.of())
                         .forGetter(UniversalProcessorRecipe::getItemOutputs),
-                FluidStack.CODEC.listOf()
+                FluidOutput.CODEC.listOf()
                         .optionalFieldOf("fluid_outputs", List.of())
                         .forGetter(UniversalProcessorRecipe::getFluidOutputs),
                 Codec.INT
@@ -55,17 +53,17 @@ public class UniversalProcessorRecipeSerializer implements RecipeSerializer<Univ
                     SizedIngredient.STREAM_CODEC.apply(ByteBufCodecs.list());
             private final StreamCodec<RegistryFriendlyByteBuf, List<SizedFluidIngredient>> FLUID_INPUT_LIST =
                     SizedFluidIngredient.STREAM_CODEC.apply(ByteBufCodecs.list());
-            private final StreamCodec<RegistryFriendlyByteBuf, List<ItemStack>> ITEM_OUTPUT_LIST =
-                    ItemStack.STREAM_CODEC.apply(ByteBufCodecs.list());
-            private final StreamCodec<RegistryFriendlyByteBuf, List<FluidStack>> FLUID_OUTPUT_LIST =
-                    FluidStack.STREAM_CODEC.apply(ByteBufCodecs.list());
+            private final StreamCodec<RegistryFriendlyByteBuf, List<ItemOutput>> ITEM_OUTPUT_LIST =
+                    ItemOutput.STREAM_CODEC.apply(ByteBufCodecs.list());
+            private final StreamCodec<RegistryFriendlyByteBuf, List<FluidOutput>> FLUID_OUTPUT_LIST =
+                    FluidOutput.STREAM_CODEC.apply(ByteBufCodecs.list());
 
             @Override
             public UniversalProcessorRecipe decode(RegistryFriendlyByteBuf buf) {
                 List<SizedIngredient> itemInputs = ITEM_INPUT_LIST.decode(buf);
                 List<SizedFluidIngredient> fluidInputs = FLUID_INPUT_LIST.decode(buf);
-                List<ItemStack> itemOutputs = ITEM_OUTPUT_LIST.decode(buf);
-                List<FluidStack> fluidOutputs = FLUID_OUTPUT_LIST.decode(buf);
+                List<ItemOutput> itemOutputs = ITEM_OUTPUT_LIST.decode(buf);
+                List<FluidOutput> fluidOutputs = FLUID_OUTPUT_LIST.decode(buf);
                 int processTime = buf.readVarInt();
                 int energyPerTick = buf.readVarInt();
                 return new UniversalProcessorRecipe(

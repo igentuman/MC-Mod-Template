@@ -1,6 +1,8 @@
 package igentuman.modtemplate.setup;
 
 import igentuman.modtemplate.Main;
+import igentuman.modtemplate.client.renderer.DelayedRenderHandler;
+import igentuman.modtemplate.client.renderer.DistortShader;
 import igentuman.modtemplate.container.MultiblockControllerContainer;
 import igentuman.modtemplate.container.MultiblockPortContainer;
 import igentuman.modtemplate.container.UniversalProcessorContainer;
@@ -12,7 +14,6 @@ import igentuman.modtemplate.registration.ModEntry;
 import igentuman.modtemplate.screen.MultiblockControllerScreen;
 import igentuman.modtemplate.screen.MultiblockPortScreen;
 import igentuman.modtemplate.screen.UniversalProcessorScreen;
-import net.minecraft.client.Minecraft;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.inventory.MenuType;
 import net.neoforged.api.distmarker.Dist;
@@ -38,9 +39,11 @@ public class Client {
 
     @SubscribeEvent
     static void onClientSetup(FMLClientSetupEvent event) {
-        // Some client setup code
-        Main.LOGGER.info("HELLO FROM CLIENT SETUP");
-        Main.LOGGER.info("MINECRAFT NAME >> {}", Minecraft.getInstance().getUser().getName());
+        event.enqueueWork(() -> {
+            // Register the game-bus render handlers (level-stage events).
+            DelayedRenderHandler.register();
+            DistortShader.register();
+        });
     }
 
     @SuppressWarnings("unchecked")

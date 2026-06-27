@@ -28,6 +28,7 @@ import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.ModList;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.fml.config.ModConfig;
+import net.neoforged.fml.event.config.ModConfigEvent;
 import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent;
 import net.neoforged.neoforge.capabilities.Capabilities;
@@ -68,6 +69,8 @@ public class Main {
         modEventBus.addListener(this::addCreative);
         modEventBus.addListener(this::registerCapabilities);
         modEventBus.addListener(this::registerPayloads);
+        modEventBus.addListener(this::onConfigLoad);
+        modEventBus.addListener(this::onConfigReload);
         NeoForge.EVENT_BUS.addListener(this::onAddReloadListener);
         if (FMLEnvironment.dist.isClient()) {
             modEventBus.addListener(this::registerClientReloadListeners);
@@ -78,7 +81,7 @@ public class Main {
         modContainer.registerConfig(ModConfig.Type.COMMON, Common.SPEC, MODID + "/common.toml");
         modContainer.registerConfig(ModConfig.Type.COMMON, WorldGen.SPEC, MODID + "/worldgen.toml");
         modContainer.registerConfig(ModConfig.Type.COMMON, Materials.SPEC, MODID + "/materials.toml");
-        modContainer.registerConfig(ModConfig.Type.COMMON, Processors.SPEC, MODID + "/processors.toml");
+        modContainer.registerConfig(ModConfig.Type.COMMON, Entries.SPEC, MODID + "/entries.toml");
         modContainer.registerConfig(ModConfig.Type.COMMON, Multiblocks.SPEC, MODID + "/multiblocks.toml");
     }
 
@@ -174,6 +177,14 @@ public class Main {
 
     }
 
+    private void onConfigLoad(ModConfigEvent.Loading event) {
+        if (event.getConfig().getSpec() == Common.SPEC) Common.refreshTagPriority();
+    }
+
+    private void onConfigReload(ModConfigEvent.Reloading event) {
+        if (event.getConfig().getSpec() == Common.SPEC) Common.refreshTagPriority();
+    }
+
     private void onAddReloadListener(AddReloadListenerEvent event) {
         event.addListener(MultiblocksProvider.getInstance());
     }
@@ -206,8 +217,8 @@ public class Main {
                 }
                 continue;
             }
+            if (!entry.isEnabled()) continue;
             if(entry.hasBlockEntity()) {
-                if (!Processors.isEnabled(entry.name())) continue;
                 if (event.getTabKey() == CreativeModeTabs.FUNCTIONAL_BLOCKS) {
                     event.accept(entry.item());
                 }
